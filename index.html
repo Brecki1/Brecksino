@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Casino — Blackjack & Limbo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Arial,Helvetica,sans-serif;background:#0a1225;color:#fff}
+.header{padding:14px 20px;background:#0f1c3f;font-weight:700;font-size:18px}
+.container{display:flex;min-height:calc(100vh - 52px)}
+.sidebar{
+  width:190px;background:#0d1733;border-right:1px solid #1d2a55;display:flex;flex-direction:column
+}
+.sidebtn{
+  padding:12px 14px;border:0;background:none;color:#9fb3ff;text-align:left;
+  cursor:pointer;font-size:15px;border-bottom:1px solid #132155;transition:background .2s
+}
+.sidebtn.active,.sidebtn:hover{background:#18265a;color:#fff}
+.main{flex:1;padding:26px}
+.card{
+  background:#0e1836;border-radius:16px;padding:18px 20px;
+  box-shadow:0 18px 36px rgba(0,0,0,.35);margin-bottom:18px
+}
+h2{margin:0 0 10px}
+label{font-size:14px;opacity:.9}
+input{
+  width:100%;padding:10px 12px;margin-top:6px;border-radius:10px;
+  border:1px solid #2d3a64;background:#0b1430;color:#fff
+}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px}
+button{
+  border-radius:12px;border:0;padding:11px 14px;font-weight:600;
+  cursor:pointer;background:#4c7dff;color:#fff;transition:background .2s,transform .1s
+}
+button:disabled{opacity:.5;cursor:not-allowed}
+button:hover:not(:disabled){background:#5a88ff}
+button:active:not(:disabled){transform:scale(.97)}
+.balanceBox{display:flex;justify-content:space-between;margin-top:10px}
+.screen{height:120px;margin-top:18px;border-radius:16px;background:linear-gradient(135deg,#0f1a43,#0a1027);
+display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:700}
+.result{margin-top:10px;min-height:24px}
+.green{color:#6af29a}
+.red{color:#ff6a6a}
+.game{display:none}
+.game.active{display:block}
+.cards{display:flex;gap:10px;margin-top:12px}
+.c{
+  width:64px;height:92px;border-radius:10px;background:#fff;color:#000;
+  display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;position:relative
+}
+.c.hidden{background:#1a254d}
+.value{margin-top:8px;font-size:14px;opacity:.85}
+.actions{display:flex;gap:8px;margin-top:14px}
+.modal{
+  position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;
+}
+.modalContent{
+  background:#0f1c3f;padding:20px 22px;border-radius:18px;max-width:360px;width:100%;
+}
+.modBtns{margin-top:16px;display:flex;gap:10px}
+</style>
+</head>
+<body>
+
+<div class="header">Casino</div>
+
+<div class="container">
+  <div class="sidebar">
+    <button class="sidebtn active" onclick="showGame('blackjack', this)">Blackjack</button>
+    <button class="sidebtn" onclick="showGame('limbo', this)">Limbo</button>
+  </div>
+
+  <div class="main">
+
+    <!-- BALANCE -->
+    <div class="card">
+      <h2>Balance</h2>
+      <div class="row">
+        <div>
+          <label>Start-Balance</label>
+          <input id="balanceInput" type="number" step="0.01" value="200" onblur="initBalance()">
+        </div>
+        <div>
+          <label>Aktuelle Balance</label>
+          <div class="balanceBox"><span id="bal">200.00</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLACKJACK -->
+    <div id="blackjack" class="game active">
+      <div class="card">
+        <h2>Blackjack</h2>
+
+        <div class="row">
+          <div>
+            <label>Einsatz</label>
+            <input id="bjBet" type="number" step="0.01" value="10">
+          </div>
+        </div>
+
+        <button onclick="bjDeal()">Deal</button>
+
+        <div style="margin-top:14px">
+          <div>Dealer</div>
+          <div class="cards" id="dCards"></div>
+          <div class="value" id="dVal"></div>
+        </div>
+
+        <div style="margin-top:10px">
+          <div>Du</div>
+          <div class="cards" id="pCards"></div>
+          <div class="value" id="pVal"></div>
+        </div>
+
+        <div class="actions">
+          <button id="hitBtn" onclick="bjHit()" disabled>Hit</button>
+          <button id="standBtn" onclick="bjStand()" disabled>Stand</button>
+          <button id="doubleBtn" onclick="bjDouble()" disabled>Double</button>
+        </div>
+
+        <div class="result" id="bjRes"></div>
+      </div>
+    </div>
+
+    <!-- LIMBO -->
+    <div id="limbo" class="game">
+      <div class="card">
+        <h2>Limbo</h2>
+
+        <div class="row">
+          <div>
+            <label>Ziel</label>
+            <input id="lTarget" type="number" step="0.01" value="2">
+          </div>
+          <div>
+            <label>Einsatz</label>
+            <input id="lBet" type="number" step="0.01" value="5">
+          </div>
+        </div>
+
+        <button id="lBtn" onclick="limboPlay()">Spielen</button>
+
+        <div class="screen" id="lScreen">1.00×</div>
+        <div class="result" id="lRes"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- INSURANCE MODAL -->
+<div class="modal" id="insModal">
+  <div class="modalContent">
+    <div id="insText">Dealer zeigt Ass. Insurance nehmen?</div>
+    <div class="modBtns">
+      <button onclick="takeInsurance()">Insurance</button>
+      <button onclick="skipInsurance()">Keine Insurance</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- BALANCE ---------- */
+let balance = 200;
+function initBalance(){
+  const v = parseFloat(balanceInput.value)||0;
+  balance = Math.max(0,v); bal.textContent=balance.toFixed(2);
+}
+function setBalance(b){ balance=b; bal.textContent=b.toFixed(2); }
+
+/* ---------- UTILS ---------- */
+function showGame(id,btn){
+  document.querySelectorAll('.game').forEach(g=>g.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.sidebtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+/* ---------- BLACKJACK ---------- */
+let deck=[], dealer=[], player=[], bjState={
+  bet:0, insurance:0, insuranceTaken:false, roundActive:false, dealerHoleRevealed:false
+};
+function newDeck(){
+  const vals=[2,3,4,5,6,7,8,9,10,'J','Q','K','A'];
+  let d=[];
+  for(let s=0;s<4;s++) for(const v of vals) d.push(v);
+  for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()* (i+1));[d[i],d[j]]=[d[j],d[i]]}
+  return d;
+}
+function cardValue(v){return v==='A'?11:(['J','Q','K'].includes(v)?10:v);}
+function handValue(arr){
+  let sum=0, aces=0;
+  for(const c of arr){ sum+=cardValue(c); if(c==='A') aces++; }
+  while(sum>21 && aces){sum-=10; aces--;}
+  return sum;
+}
+function render(){
+  dCards.innerHTML='';
+  dealer.forEach((c,i)=>{
+    const el=document.createElement('div'); el.className='c';
+    if(i===1 && !bjState.dealerHoleRevealed){el.classList.add('hidden');}
+    else el.textContent=c;
+    dCards.appendChild(el);
+  });
+  pCards.innerHTML='';
+  player.forEach(c=>{const el=document.createElement('div');el.className='c';el.textContent=c;pCards.appendChild(el);});
+  dVal.textContent = bjState.dealerHoleRevealed ? `Wert: ${handValue(dealer)}` : '';
+  pVal.textContent = `Wert: ${handValue(player)}`;
+}
+function enableActions(x){
+  hitBtn.disabled = standBtn.disabled = doubleBtn.disabled = !x;
+}
+function bjDeal(){
+  const bet=parseFloat(bjBet.value)||0;
+  if(bet<=0 || bet>balance){bjRes.textContent="Ungültiger Einsatz.";bjRes.className='result red';return;}
+  bjRes.textContent=''; bjRes.className='result';
+  bjState={bet,insurance:0,insuranceTaken:false,roundActive:true,dealerHoleRevealed:false};
+  setBalance(balance-bet);
+  deck=newDeck(); dealer=[deck.pop(),deck.pop()]; player=[deck.pop(),deck.pop()];
+  render(); enableActions(true);
+  // Insurance check
+  if(dealer[0]==='A'){
+    insModal.style.display='flex';
+  }
+  // Natural checks after insurance decision later
+}
+function takeInsurance(){
+  const ins = bjState.bet/2;
+  if(ins>balance){ // cannot afford
+    skipInsurance(); return;
+  }
+  bjState.insuranceTaken=true; bjState.insurance=ins;
+  setBalance(balance-ins);
+  insModal.style.display='none';
+  checkDealerBlackjackAfterInsurance();
+}
+function skipInsurance(){
+  insModal.style.display='none';
+  checkDealerBlackjackAfterInsurance();
+}
+function checkDealerBlackjackAfterInsurance(){
+  if(handValue(dealer)===21){
+    bjState.dealerHoleRevealed=true; render(); enableActions(false);
+    if(bjState.insuranceTaken){ // pays 2:1
+      setBalance(balance + bjState.insurance*3); // stake(½) + win(1)
+    }
+    if(handValue(player)===21){
+      // push original bet
+      setBalance(balance + bjState.bet);
+      bjRes.textContent="Beide Blackjack — Push (Insurance ggf. ausgezahlt).";
+    }else{
+      bjRes.textContent="Dealer hat Blackjack.";
+    }
+    bjRes.className='result red';
+    bjState.roundActive=false;
+  }
+}
+function bjHit(){
+  if(!bjState.roundActive) return;
+  player.push(deck.pop()); render();
+  const v=handValue(player);
+  if(v>21){
+    enableActions(false);
+    bjRes.textContent="Bust — verloren.";
+    bjRes.className='result red';
+    bjState.roundActive=false;
+  }
+}
+function bjStand(){
+  if(!bjState.roundActive) return;
+  enableActions(false);
+  bjState.dealerHoleRevealed=true; render();
+  while(handValue(dealer)<17) dealer.push(deck.pop());
+  render();
+  settle();
+}
+function bjDouble(){
+  if(!bjState.roundActive) return;
+  if(bjState.bet>balance){bjRes.textContent="Zu wenig Balance für Double.";bjRes.className='result red';return;}
+  setBalance(balance - bjState.bet);
+  bjState.bet*=2;
+  player.push(deck.pop()); render();
+  enableActions(false);
+  if(handValue(player)>21){
+    bjRes.textContent="Bust nach Double — verloren.";
+    bjRes.className='result red'; bjState.roundActive=false;
+    return;
+  }
+  bjStand();
+}
+function settle(){
+  const pv=handValue(player), dv=handValue(dealer);
+  let msg="", cls="green";
+  if(dv>21 || pv>dv){
+    let win = bjState.bet;
+    if(pv===21 && player.length===2){ // blackjack 3:2
+      win = bjState.bet * 1.5;
+      msg="Blackjack! Gewinn +"+win.toFixed(2);
+    } else msg="Gewonnen +"+win.toFixed(2);
+    setBalance(balance + bjState.bet + win);
+  } else if(pv===dv){
+    msg="Push — Einsatz zurück.";
+    setBalance(balance + bjState.bet);
+    cls="";
+  } else {
+    msg="Verloren.";
+    cls="red";
+  }
+  bjRes.textContent=msg; bjRes.className='result '+cls;
+  bjState.roundActive=false;
+}
+
+/* ---------- LIMBO ---------- */
+let lAnim=null;
+function fairMultiplier(){const u=Math.random();return 1/(1-u);}
+function limboPlay(){
+  const t=parseFloat(lTarget.value)||0, bet=parseFloat(lBet.value)||0;
+  if(bet<=0||bet>balance||t<=1){lRes.textContent="Ungültig.";lRes.className='result red';return;}
+  lBtn.disabled=true;lRes.textContent='';
+  const M=fairMultiplier(); setBalance(balance-bet);
+  const end=Math.min(M,60);
+  const scr=lScreen; const start=1;
+  const dur=1300+Math.min(end,25)*40; const t0=performance.now();
+  cancelAnimationFrame(lAnim);
+  (function frame(ts){
+    const k=Math.min(1,(ts-t0)/dur); const eased=1-Math.pow(1-k,3);
+    const cur=start+(end-start)*eased;
+    scr.textContent=cur.toFixed(2)+"×";
+    if(k<1){lAnim=requestAnimationFrame(frame);} else {
+      const win=M>=t;
+      if(win){
+        const payout=bet*t; setBalance(balance+payout);
+        lRes.textContent="Gewonnen +"+(payout-bet).toFixed(2);
+        lRes.className='result green';
+      } else {
+        lRes.textContent="Verloren -"+bet.toFixed(2);
+        lRes.className='result red';
+      }
+      lBtn.disabled=false;
+    }
+  })(t0);
+}
+initBalance();
+</script>
+</body>
+</html>
